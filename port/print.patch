@@ -1,0 +1,66 @@
+diff --git a/native/ct/src/input/touch.c b/native/ct/src/input/touch.c
+index fe97d66..3129257 100644
+--- a/native/ct/src/input/touch.c
++++ b/native/ct/src/input/touch.c
+@@ -27,7 +27,7 @@ typedef struct Asked {
+ 
+ static Finger fingers[FINGERS];
+ static unsigned finger_count;
+-static bool shows, was_read;
++static bool shows;
+ static bool tapped;
+ static float tap_x, tap_y;
+ static TouchPoint point;                /* in a menu or a battle */
+@@ -395,7 +395,7 @@ static void place_asked_spots(const Room *room, TouchPlace places[TOUCH_SPOTS])
+ static void place_spots(const Room *room, TouchPlace places[TOUCH_SPOTS])
+ {
+     int dot = room->dot, right = room->right - EDGE * dot, bottom = room->bottom - EDGE * dot;
+-    u64 there = doing.spots | SPOT_BIT(SPOT_PAUSE);
++    u64 there = doing.spots;            /* this port: no pause button, the controller has two */
+ 
+     places[SPOT_HAND] = place_by_right(room, SPOT_HAND, right, bottom);
+     places[SPOT_MENU] = place_over(room, SPOT_MENU, places, SPOT_HAND);
+@@ -934,10 +934,8 @@ void touch_read(const nshvc_input *input)
+     follow_screen();
+     follow_game();
+     follow_lifted(input);
+-    if (!was_read) {
+-        was_read = true;
+-        shows = !settings_has_window();
+-    }
++    /* this port: touch is for the menus alone, the pause screen's taps apart */
++    shows = shows && doing.layout == TOUCH_MENU;
+     for (unsigned i = 0; i < input->touches && i < FINGERS; i++) {
+         const Finger *before = find_finger(fingers, finger_count, input->touch[i].id);
+         float x = input->touch[i].x, y = input->touch[i].y;
+@@ -950,7 +948,7 @@ void touch_read(const nshvc_input *input)
+             tapped = true;
+             tap_x = x;
+             tap_y = y;
+-            shows = true;
++            shows = doing.layout == TOUCH_MENU;
+             /* The touch that brings the controls up is not on any of them yet. */
+             if (there && shown) {
+                 finger = came_down(&room, finger.id, x, y);
+diff --git a/native/ct/src/system/print.c b/native/ct/src/system/print.c
+index cc9daf6..0bef6e0 100644
+--- a/native/ct/src/system/print.c
++++ b/native/ct/src/system/print.c
+@@ -52,6 +52,17 @@ u32 program_print(void)
+     return 0;
+ }
+ 
++#elif defined(__SWITCH__)
++
++/* libnx's linker script */
++extern const u8 __code_start[] __attribute__((visibility("hidden")));
++extern const u8 __rodata_start[] __attribute__((visibility("hidden")));
++
++u32 program_print(void)
++{
++    return print_of(__code_start, (size_t)(__rodata_start - __code_start));
++}
++
+ #else
+ 
+ #include <link.h>

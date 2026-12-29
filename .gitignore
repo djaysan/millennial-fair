@@ -1,0 +1,27 @@
+# Only what is named here is in the repository: never a ROM, the game's data, a save or a build.
+/*
+!/.gitignore
+!/.github/
+!/README.md
+!/LICENSE
+!/NOTICE
+!/get-sources.sh
+!/images/
+/images/*
+!/images/cover.png
+!/images/update.png
+!/port/
+/port/*
+!/port/build-shaders.sh
+!/port/build-switch.sh
+!/port/fonts/
+!/port/host_switch.c
+!/port/icon.jpg
+!/port/layer.frag
+!/port/layer.vert
+!/port/pages_switch.c
+!/port/print.patch
+!/port/rr_gl.c
+!/port/setup_switch.c
+!/port/test-linux.sh
+!/port/update_switch.c
