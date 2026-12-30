@@ -20,6 +20,8 @@
 #include "rr.h"
 #include "rr_window.h"
 #include "gen/rr_glsl.h"
+#include "data/own_files.h"
+#include "nshvc/nshvc.h"
 
 #define GL_FUNCS(X) \
     X(GETSTRING, GetString) X(GETINTEGERV, GetIntegerv) X(GETERROR, GetError) X(ENABLE, Enable) X(DISABLE, Disable) \
@@ -1028,6 +1030,77 @@ static void times_say(const rr_frame *f, int w, int h)
     calls = shapes = 0;
     draws = words = upload = passes = 0;
     since = host_ticks_ns();
+}
+
+/* The movies, for a processor as slow as this one (build-switch.sh has movie_draw.c call these). With one core there is no
+ * net. What the packing left in a frame is not taken out: that alone took a frame's time and more. So the frame goes on as
+ * it was unpacked, in the place of its parts, and the GPU draws it larger. */
+uint32_t movie_cores(void);
+void movie_keep(const uint32_t *texels, uint32_t coarse, void *parts);
+void movie_kept(const void *parts, uint32_t *texels);
+enum { MOVIE_TEXELS = 320 * 178 };      /* chronotrigger/native/ct/src/movie/movie.h; its parts are larger */
+
+uint32_t movie_cores(void) { return 1; }
+void movie_keep(const uint32_t *texels, uint32_t coarse, void *parts)
+{
+    (void)coarse;
+    memcpy(parts, texels, MOVIE_TEXELS * sizeof *texels);
+}
+void movie_kept(const void *parts, uint32_t *texels) { memcpy(texels, parts, MOVIE_TEXELS * sizeof *texels); }
+
+/* The movie's file, read ahead by one of the engine's jobs (build-switch.sh has movie_stream.c call these): on the Switch the
+ * read that comes to the next 2 MB of a file takes a quarter of a second, and the game would stand still for it. One part is
+ * read from while the other is filled; a part is a second and a half of the movie. */
+size_t movie_read(OwnFile *file, void *to, size_t bytes);
+void movie_close(OwnFile *file);
+enum { MOVIE_PART = 512 << 10 };
+static struct { uint8_t bytes[MOVIE_PART]; size_t size; } movie_part[2];
+static OwnFile *movie_file;             /* the one in work */
+static nshvc_job_group movie_fills;
+static size_t movie_at;                 /* in the part that is read from */
+static int movie_front;
+
+static void movie_fill(void *file, uint32_t k)
+{
+    k = (uint32_t)!movie_front;         /* it stays while a job is at work */
+    movie_part[k].size = own_file_read(file, movie_part[k].bytes, MOVIE_PART);
+}
+
+size_t movie_read(OwnFile *file, void *to, size_t bytes)
+{
+    size_t got = 0, n;
+    if (movie_file != file) {
+        movie_file = file;
+        movie_front = 1;
+        movie_at = MOVIE_PART;
+        movie_part[1].size = MOVIE_PART;        /* as if it had been read from: the first is filled now */
+        movie_fills = nshvc_jobs_begin(movie_fill, file, 1);
+    }
+    while (got < bytes) {
+        if (movie_at == MOVIE_PART) {
+            nshvc_jobs_wait(movie_fills);
+            movie_front ^= 1;
+            movie_at = 0;
+            movie_fills = nshvc_jobs_begin(movie_fill, file, 1);
+        }
+        n = movie_part[movie_front].size - movie_at;
+        n = n < bytes - got ? n : bytes - got;
+        if (!n)
+            break;                      /* the file's end: its last part is not full */
+        memcpy((uint8_t *)to + got, movie_part[movie_front].bytes + movie_at, n);
+        movie_at += n;
+        got += n;
+    }
+    return got;
+}
+
+void movie_close(OwnFile *file)
+{
+    if (file == movie_file) {
+        nshvc_jobs_wait(movie_fills);
+        movie_file = NULL;
+    }
+    own_file_close(file);
 }
 
 volatile int rr_gl_rate;                /* on Switch both sticks pressed turn it over (host_switch.c) */

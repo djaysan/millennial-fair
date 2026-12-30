@@ -21,7 +21,9 @@ No game data is included. You need your own copies of the American and the Japan
 - More than 180 bugs of the original fixed, [each one documented](https://github.com/jeff-strutb/chronotrigger/blob/main/docs/ct/native/ORIGINAL_BUGS.md).
 - Updates on the console: when there is a new version, the game asks at its next start.
 
-Not in the Switch version yet: the PlayStation movies, the restored English script and the CRT filter.
+With your own copies of two later versions you can also add the PlayStation movies and a restored English script (see [Movies and restored script](#movies-and-restored-script)).
+
+Not in the Switch version yet: the CRT filter and the sharper movie settings.
 
 ## Install
 
@@ -40,6 +42,17 @@ You need a Switch that runs homebrew, and two ROMs you made from your own cartri
 The first start makes the game's data from your ROMs. That takes about a minute and happens once. After that the ROMs can leave the card.
 
 ![The setup page while it makes the game's data, and the page that offers an update](images/update.png)
+
+## Movies and restored script
+
+Both are optional, and you can add them at any time. Copy one file or both to `/switch/millennial-fair/` and start the game: it offers to add them. This takes up to a few minutes, once, and the files can leave the card after that. **Add Files** in the port menu says which ones the game still lacks.
+
+| Your copy | Adds | MD5 |
+|---|---|---|
+| Final Fantasy Chronicles (USA, Rev 1), the Chrono Trigger disc, `.bin` | the opening, seven scenes and the endings as animated movies, 290 MB on the card | `ea9a248a933657f72641eccb5b372413` |
+| Chrono Trigger (USA) (En,Fr) for the DS, `.nds` | a new English script, closer to the Japanese one | `cb379392a800e236f80b55c84f123e99` |
+
+**A** skips a movie. **Language** in the port menu changes between Restored, English and Japanese while you play.
 
 ## Controls
 
@@ -71,7 +84,7 @@ You need Docker, Git and Python 3.
 bash port/build-switch.sh     # makes port/build/switch/millennial-fair.nro
 ```
 
-No ROM is needed to build it. The port itself is in `port/`: the renderer on OpenGL (`rr_gl.c`), the console's side (`host_switch.c`), the first start (`setup_switch.c`), the updater (`update_switch.c`) and the pages (`pages_switch.c`).
+No ROM is needed to build it. The restored script is only in a build made on a Mac with the two ROMs and the DS one in `chronotrigger/references`, under the names that `chronotrigger/release/data.sh` gives. The port itself is in `port/`: the renderer on OpenGL (`rr_gl.c`), the console's side (`host_switch.c`), the first start (`setup_switch.c`), the updater (`update_switch.c`) and the pages (`pages_switch.c`).
 
 ## Credits and licence
 

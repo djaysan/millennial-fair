@@ -7,7 +7,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # This game's own; the next port changes these. APP_UPDATES: the address of the updates, without a / at its end
-export APP_NAME='Millennial Fair 16-Bit' APP_ID=millennial-fair APP_VERSION=0.6.0
+export APP_NAME='Millennial Fair 16-Bit' APP_ID=millennial-fair APP_VERSION=0.7.0
 export APP_UPDATES=https://github.com/djaysan/millennial-fair/releases/latest/download
 export APP_AUTHOR='djaysan (port), Jeffrey Wilbur (game)' APP_CREDIT='SWITCH PORT BY DJAYSAN · NATIVE VERSION BY JEFFREY WILBUR'
 # what an update leaves as it is, for its page (chronotrigger/native/ct/src/system/quick_save.c)
@@ -19,11 +19,21 @@ if [ "${1:-}" != --inside ]; then
   put() { cat > "$1.new"; cmp -s "$1.new" "$1" && rm "$1.new" || mv "$1.new" "$1"; }     # what stays the same is not built again
   printf '#define APP_NAME "%s"\n#define APP_ID "%s"\n#define APP_VERSION "%s"\n#define APP_UPDATES "%s"\n#define APP_KEEPS "%s"\n#define APP_CREDIT "%s"\n' \
     "$APP_NAME" "$APP_ID" "$APP_VERSION" "$APP_UPDATES" "$APP_KEEPS" "$APP_CREDIT" | put "$B/setup/app.h"
-  # what chronotrigger/release/data.sh makes, without the restored script, which takes the Nintendo DS version's ROM
-  python3 -B "$ROOT/chronotrigger/native/ct/setup/convert/patches.py" /dev/stdout | put "$B/setup/field_side_patches.c"
-  printf '#include "restored.h"\nconst u8 restored_recipe[] = { 0, 0 };\nconst size_t restored_recipe_bytes = 2;\n' | put "$B/setup/restored_recipe.c"
-  # what the converter of version 1.3 makes from the two ROMs
-  printf '#define GAME_MD5 "5db550c272931bbdef6db6f5bc93262b"\n#define GAME_BYTES 27198736\n#define GAME_RESTORED_MD5 "none"\n' | put "$B/setup/sums.h"
+  # What the first launch makes the data by. chronotrigger/release/data.sh makes it (on a Mac) from the three ROMs in
+  # chronotrigger/references. Without the Nintendo DS version's the game is built without the restored script.
+  D="$B/data"
+  if [ -f "$ROOT/chronotrigger/references/Chrono Trigger (USA) (En,Fr).nds" ]; then
+    sh "$ROOT/chronotrigger/release/data.sh" "$ROOT/chronotrigger" "$D"
+    for f in field_side_patches.c restored_recipe.c; do put "$B/setup/$f" < "$D/$f"; done
+    { cat "$D/sums.h"; printf '#define GAME_BYTES %d\n#define GAME_RESTORED_BYTES %d\n' \
+      "$(($(wc -c < "$D/made/game.dat")))" "$(($(wc -c < "$D/made/game-restored.dat")))"; } | put "$B/setup/sums.h"
+  else
+    echo "no ROM of the Nintendo DS version in chronotrigger/references: this build has no restored script"
+    python3 -B "$ROOT/chronotrigger/native/ct/setup/convert/patches.py" /dev/stdout | put "$B/setup/field_side_patches.c"
+    printf '#include "restored.h"\nconst u8 restored_recipe[] = { 0, 0 };\nconst size_t restored_recipe_bytes = 2;\n' | put "$B/setup/restored_recipe.c"
+    # what the converter of version 1.4 makes from the two ROMs
+    printf '#define GAME_MD5 "5db550c272931bbdef6db6f5bc93262b"\n#define GAME_BYTES 27198736\n#define GAME_RESTORED_MD5 "none"\n#define GAME_RESTORED_BYTES 0\n' | put "$B/setup/sums.h"
+  fi
   docker run --rm --memory=6g -v "$ROOT:/w" devkitpro/devkita64:latest bash /w/port/build-switch.sh --inside switch
   U="$B/updates" N="$APP_ID-$APP_VERSION.nro"
   rm -rf "$U" && mkdir -p "$U" && cp "$B/switch/$APP_ID.nro" "$U/$N"
@@ -90,7 +100,12 @@ SOUND := sound/driver/.*|sound/synth
 objects := $(patsubst %.c,$(OUT)/%.o,$(game) $(engine))
 $(objects): port/build-switch.sh             # with other options they are other objects
 
-# devkitA64's GCC 15 crashes on this file's vectors of less than their own alignment; the movies are not in the Switch's version
+# The movies are drawn larger by the GPU alone (chronotrigger/docs/ct/native/MOVIES.md) and read ahead: rr_gl.c says why
+ifneq ($(TARGET),reference)
+$(OUT)/$(GAME)/movie/movie_draw.o: CFLAGS += -Dnshvc_cores=movie_cores -Dmovie_smooth=movie_keep -Dmovie_join=movie_kept
+$(OUT)/$(GAME)/movie/movie_stream.o: CFLAGS += -Down_file_read=movie_read -Down_file_close=movie_close
+endif
+# devkitA64's GCC 15 crashes on this file's vectors of less than their own alignment; the net is all that would use it
 $(OUT)/$(GAME)/movie/movie_motion.o: CFLAGS += '-Daligned(n)='
 $(OUT)/$(GAME)/%.o: $(GAME)/%.c
 	@mkdir -p $(@D)

@@ -10,5 +10,5 @@ get() {   # folder, commit
   [ ! -f "port/$3" ] || git -C "$1" apply "../port/$3"
   echo "$1: ready"
 }
-get chronotrigger 6d93df15b912eeabc3578f2ea8a1f65c8b05f310 print.patch     # version 1.3
+get chronotrigger f7e8a6adf6aeebb2cccfbcb19fa9998e46cf7997 print.patch     # version 1.4
 get nativeshvc c5875269496100a087ddd9d6011e4a7a827121a1 none              # version 6.41.1
